@@ -8,8 +8,8 @@
 
     <title>Région - CampusLink Explorer</title>
 
-    <!-- CSS | Подключить стили -->
-    <link rel="stylesheet" href="/static/region.css">
+    <!-- CSS | Стили страницы -->
+    <link rel="stylesheet" href="/static/region.css?v=4">
 </head>
 
 <body>
@@ -105,7 +105,7 @@
 
                     </div>
 
-                    <!-- Pagination | Количество на странице -->
+                    <!-- Nombre par page | Количество на странице -->
                     <div class="filter-field">
 
                         <label for="per_page">Villes par page</label>
@@ -130,7 +130,7 @@
 
                 </div>
 
-                <!-- Actions | Кнопки фильтров -->
+                <!-- Actions | Кнопки -->
                 <div class="filter-actions">
 
                     <button class="filter-button" type="submit">
@@ -154,13 +154,8 @@
         <section>
 
             <div class="cities-heading">
-
                 <h2>Villes disponibles</h2>
-
-                <span class="results-count">
-                    {{.Total}} résultats
-                </span>
-
+                <span class="results-count">{{.Total}} résultats</span>
             </div>
 
             {{if .Cities}}
@@ -172,38 +167,49 @@
                         <!-- Carte de ville | Карточка города -->
                         <article class="city-card">
 
-                            <!-- Images météo | Погодные картинки -->
+                            <!-- Vidéo de fond | Видео на всю карточку -->
+                            <video
+                                class="city-video"
+                                autoplay
+                                muted
+                                loop
+                                playsinline
+                                preload="metadata"
+                                aria-hidden="true"
+                            >
+                                <source
+                                    src="{{.WeatherVideo}}"
+                                    type="video/mp4"
+                                >
+                            </video>
+
+                            <!-- Assombrissement | Затемнение -->
+                            <div
+                                class="city-video-overlay"
+                                aria-hidden="true"
+                            ></div>
+
+                            <!-- Icône et température | Иконка и температура -->
                             <div class="city-card-top">
 
-                                <div class="city-weather">
+                                <!-- Image météo | Погодная иконка -->
+                                <img
+                                    src="{{.WeatherImage}}"
+                                    class="city-weather-image"
+                                    alt=""
+                                    loading="lazy"
+                                >
 
-                                    <img
-                                        src="/static/images/weather/Sun.png"
-                                        class="weather-sun"
-                                        alt=""
-                                        loading="lazy"
-                                    >
+                                <!-- Température actuelle | Текущая температура -->
+                                <div class="temperature-box">
 
-                                    <img
-                                        src="/static/images/weather/cloudy.png"
-                                        class="weather-cloudy"
-                                        alt=""
-                                        loading="lazy"
-                                    >
+                                    <span class="city-temperature">
+                                        {{.Temperature}}
+                                    </span>
 
-                                    <img
-                                        src="/static/images/weather/rain.png"
-                                        class="weather-rain"
-                                        alt=""
-                                        loading="lazy"
-                                    >
-
-                                    <img
-                                        src="/static/images/weather/snow.png"
-                                        class="weather-snow"
-                                        alt=""
-                                        loading="lazy"
-                                    >
+                                    <span class="temperature-label">
+                                        TEMPÉRATURE
+                                    </span>
 
                                 </div>
 
@@ -212,37 +218,22 @@
                             <!-- Nom | Название -->
                             <h3>{{.Name}}</h3>
 
-                            <!-- Données | Данные города -->
+                            <!-- Statistiques | Статистика -->
                             <div class="city-stats">
 
                                 <div>
-                                    <span class="stat-label">
-                                        Population
-                                    </span>
-
-                                    <span class="stat-value">
-                                        {{.Population}}
-                                    </span>
+                                    <span class="stat-label">Population</span>
+                                    <span class="stat-value">{{.Population}}</span>
                                 </div>
 
                                 <div>
-                                    <span class="stat-label">
-                                        Latitude
-                                    </span>
-
-                                    <span class="stat-value">
-                                        {{.Latitude}}
-                                    </span>
+                                    <span class="stat-label">Latitude</span>
+                                    <span class="stat-value">{{.Latitude}}</span>
                                 </div>
 
                                 <div>
-                                    <span class="stat-label">
-                                        Longitude
-                                    </span>
-
-                                    <span class="stat-value">
-                                        {{.Longitude}}
-                                    </span>
+                                    <span class="stat-label">Longitude</span>
+                                    <span class="stat-value">{{.Longitude}}</span>
                                 </div>
 
                             </div>
@@ -285,11 +276,9 @@
         <nav class="pagination" aria-label="Pagination">
 
             {{if .HasPrevious}}
-
                 <a class="page-link" href="{{.PreviousURL}}">
                     ← Précédent
                 </a>
-
             {{end}}
 
             <span class="page-number">
@@ -297,11 +286,9 @@
             </span>
 
             {{if .HasNext}}
-
                 <a class="page-link" href="{{.NextURL}}">
                     Suivant →
                 </a>
-
             {{end}}
 
         </nav>

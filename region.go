@@ -1,190 +1,369 @@
-package main // Paquet principal | Главный пакет
+package main
 
 import (
-	"encoding/json" // JSON | Данные API
-	"fmt"           // Formatage | Форматирование
-	"log"           // Journal | Журнал ошибок
-	"net/http"      // HTTP | Запросы
-	"net/url"       // URL | Адреса страниц
-	"regexp"        // Validation | Проверка
-	"sort"          // Tri | Сортировка
-	"strconv"       // Conversion | Преобразование
-	"strings"       // Texte | Текст
-	"time"          // Délais | Время ожидания
+	"encoding/json"
+	"fmt"
+	"log"
+	"net/http"
+	"net/url"
+	"regexp"
+	"sort"
+	"strconv"
+	"strings"
+	"time"
 )
 
-type GeoCity struct { // Ville | Город
-	Name       string  `json:"name"`       // Nom | Название
-	Latitude   float64 `json:"lat"`        // Latitude | Широта
-	Longitude  float64 `json:"lon"`        // Longitude | Долгота
-	Population int     `json:"population"` // Habitants | Население
+// Ville | Город
+type GeoCity struct {
+	Name       string  `json:"name"`
+	Latitude   float64 `json:"lat"`
+	Longitude  float64 `json:"lon"`
+	Population int     `json:"population"`
 }
 
-type CitiesResponse struct { // Réponse API | Ответ API
-	Settlements []GeoCity `json:"settlements"` // Villes | Города
+// Réponse API géographique | Ответ API городов
+type CitiesResponse struct {
+	Settlements []GeoCity `json:"settlements"`
 }
 
-type RegionPage struct { // Données HTML | Данные страницы
-	Country       string    // Pays | Страна
-	RegionID      int       // Région | ID региона
-	Cities        []GeoCity // Villes visibles | Города на странице
-	Total         int       // Résultats filtrés | Всего найдено
-	Search        string    // Recherche | Поиск
-	MinPopulation int       // Population minimale | Мин. население
-	Page          int       // Page actuelle | Текущая страница
-	TotalPages    int       // Nombre de pages | Количество страниц
-	PerPage       int       // Villes par page | Городов на странице
-	HasPrevious   bool      // Page précédente ? | Есть предыдущая?
-	HasNext       bool      // Page suivante ? | Есть следующая?
-	PreviousURL   string    // Lien précédent | Ссылка назад
-	NextURL       string    // Lien suivant | Ссылка далее
+// Carte de ville | Карточка города
+type CityCard struct {
+	GeoCity
+	WeatherImage string // Image météo | Иконка
+	WeatherVideo string // Vidéo météo | Видео
+	Temperature  string // Température | Температура
 }
 
-func GetCities(countryCode string, regionID int) ([]GeoCity, error) { // Charger les villes | Загрузить города
+// Données de la page | Данные страницы
+type RegionPage struct {
+	Country       string
+	RegionID      int
+	Cities        []CityCard
+	Total         int
+	Search        string
+	MinPopulation int
+	Page          int
+	TotalPages    int
+	PerPage       int
+	HasPrevious   bool
+	HasNext       bool
+	PreviousURL   string
+	NextURL       string
+}
+
+// Température reçue d'Open-Meteo | Температура из Open-Meteo
+type RegionWeatherResponse struct {
+	Current struct {
+		Temperature2m *float64 `json:"temperature_2m"`
+	} `json:"current"`
+}
+
+// Charger les villes | Загрузить города
+func GetCities(countryCode string, regionID int) ([]GeoCity, error) {
 
 	apiURL := fmt.Sprintf(
 		"https://api.placedb.org/v1/cities/%s/%d.json",
 		countryCode, regionID,
 	)
 
-	client := http.Client{Timeout: 15 * time.Second} // Limite 15 s | Лимит 15 сек.
+	client := http.Client{Timeout: 15 * time.Second}
 
-	response, err := client.Get(apiURL) // Appeler l'API | Запросить API
-	if err != nil {                     // Erreur réseau ? | Ошибка сети?
+	response, err := client.Get(apiURL)
+	if err != nil {
 		return nil, err
 	}
-	defer response.Body.Close() // Fermer la réponse | Закрыть ответ
+	defer response.Body.Close()
 
-	if response.StatusCode != http.StatusOK { // Vérifier HTTP | Проверить HTTP
+	if response.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("erreur API : %d", response.StatusCode)
 	}
 
-	var data CitiesResponse // Résultat JSON | Результат JSON
+	var data CitiesResponse
 
 	if err := json.NewDecoder(response.Body).Decode(&data); err != nil {
-		return nil, err // JSON invalide | Ошибка JSON
+		return nil, err
 	}
 
-	return data.Settlements, nil // Retourner les villes | Вернуть города
+	return data.Settlements, nil
 }
 
-func regionPage(w http.ResponseWriter, r *http.Request) { // Page région | Страница региона
+// Charger les températures | Загрузить температуры
+func GetRegionTemperatures(cities []GeoCity) ([]string, error) {
 
-	country := strings.ToUpper(strings.TrimSpace(r.URL.Query().Get("country"))) // Code pays | Код страны
+	result := make([]string, len(cities))
 
-	validCode := regexp.MustCompile(`^[A-Z]{2}$`) // Deux lettres | Две буквы
+	if len(cities) == 0 {
+		return result, nil
+	}
 
-	if !validCode.MatchString(country) { // Pays valide ? | Страна правильная?
+	latitudes := make([]string, 0, len(cities))
+	longitudes := make([]string, 0, len(cities))
+
+	// Préparer les coordonnées | Подготовить координаты
+	for _, city := range cities {
+		latitudes = append(
+			latitudes,
+			strconv.FormatFloat(city.Latitude, 'f', 6, 64),
+		)
+
+		longitudes = append(
+			longitudes,
+			strconv.FormatFloat(city.Longitude, 'f', 6, 64),
+		)
+	}
+
+	// Construire la requête | Создать запрос
+	params := url.Values{}
+	params.Set("latitude", strings.Join(latitudes, ","))
+	params.Set("longitude", strings.Join(longitudes, ","))
+	params.Set("current", "temperature_2m")
+
+	apiURL := "https://api.open-meteo.com/v1/forecast?" +
+		params.Encode()
+
+	client := http.Client{Timeout: 8 * time.Second}
+
+	response, err := client.Get(apiURL)
+	if err != nil {
+		return result, err
+	}
+	defer response.Body.Close()
+
+	if response.StatusCode != http.StatusOK {
+		return result, fmt.Errorf(
+			"erreur météo : %d",
+			response.StatusCode,
+		)
+	}
+
+	// Lire le JSON | Прочитать JSON
+	var raw json.RawMessage
+
+	if err := json.NewDecoder(response.Body).Decode(&raw); err != nil {
+		return result, err
+	}
+
+	var weather []RegionWeatherResponse
+
+	// Une ville = objet | Один город = объект
+	if len(raw) > 0 && raw[0] == '{' {
+
+		var single RegionWeatherResponse
+
+		if err := json.Unmarshal(raw, &single); err != nil {
+			return result, err
+		}
+
+		weather = []RegionWeatherResponse{single}
+
+	} else {
+
+		// Plusieurs villes = tableau | Несколько городов = массив
+		if err := json.Unmarshal(raw, &weather); err != nil {
+			return result, err
+		}
+	}
+
+	if len(weather) != len(cities) {
+		return result, fmt.Errorf("nombre de villes météo incorrect")
+	}
+
+	// Formater les températures | Оформить температуры
+	for i, item := range weather {
+
+		if item.Current.Temperature2m != nil {
+			result[i] = fmt.Sprintf(
+				"%+.0f°C",
+				*item.Current.Temperature2m,
+			)
+		}
+	}
+
+	return result, nil
+}
+
+// Page région | Страница региона
+func regionPage(w http.ResponseWriter, r *http.Request) {
+
+	country := strings.ToUpper(
+		strings.TrimSpace(r.URL.Query().Get("country")),
+	)
+
+	validCode := regexp.MustCompile(`^[A-Z]{2}$`)
+
+	if !validCode.MatchString(country) {
 		http.Error(w, "Code pays invalide", http.StatusBadRequest)
 		return
 	}
 
-	regionID, err := strconv.Atoi(r.URL.Query().Get("id")) // ID région | ID региона
+	regionID, err := strconv.Atoi(r.URL.Query().Get("id"))
 
-	if err != nil || regionID <= 0 { // Vérifier ID | Проверить ID
+	if err != nil || regionID <= 0 {
 		http.Error(w, "ID de région invalide", http.StatusBadRequest)
 		return
 	}
 
-	search := strings.TrimSpace(r.URL.Query().Get("search")) // Recherche | Поиск
+	search := strings.TrimSpace(r.URL.Query().Get("search"))
 
-	minPopulation := 0                             // Par défaut | По умолчанию
-	popText := r.URL.Query().Get("min_population") // Filtre | Фильтр
+	// Filtre population | Фильтр населения
+	minPopulation := 0
+	popText := r.URL.Query().Get("min_population")
 
-	if popText != "" { // Filtre présent ? | Фильтр указан?
-		minPopulation, err = strconv.Atoi(popText) // Texte en nombre | Текст в число
+	if popText != "" {
+		minPopulation, err = strconv.Atoi(popText)
 
-		if err != nil || minPopulation < 0 { // Valeur correcte ? | Число правильное?
+		if err != nil || minPopulation < 0 {
 			http.Error(w, "Population invalide", http.StatusBadRequest)
 			return
 		}
 	}
 
-	perPage := 10                              // Dix villes par défaut | По умолчанию 10 городов
-	limitText := r.URL.Query().Get("per_page") // Choix du nombre | Выбор количества
+	// Villes par page | Городов на странице
+	perPage := 10
+	limitText := r.URL.Query().Get("per_page")
 
 	if limitText != "" {
-		perPage, err = strconv.Atoi(limitText) // Convertir | Преобразовать
-		if err != nil || (perPage != 10 && perPage != 20 && perPage != 30) {
+		perPage, err = strconv.Atoi(limitText)
+
+		if err != nil ||
+			(perPage != 10 && perPage != 20 && perPage != 30) {
+
 			http.Error(w, "Nombre par page invalide", http.StatusBadRequest)
 			return
 		}
 	}
 
-	page := 1                             // Première page | Первая страница
-	pageText := r.URL.Query().Get("page") // Numéro demandé | Номер страницы
+	// Page actuelle | Текущая страница
+	page := 1
+	pageText := r.URL.Query().Get("page")
 
 	if pageText != "" {
-		page, err = strconv.Atoi(pageText) // Convertir | Преобразовать
+		page, err = strconv.Atoi(pageText)
+
 		if err != nil || page < 1 {
 			http.Error(w, "Page invalide", http.StatusBadRequest)
 			return
 		}
 	}
 
-	cities, err := GetCities(country, regionID) // Charger les villes | Загрузить города
+	// Charger les villes | Загрузить города
+	cities, err := GetCities(country, regionID)
 
-	if err != nil { // Erreur API ? | Ошибка API?
+	if err != nil {
 		log.Println(err)
 		http.Error(w, "Service indisponible", http.StatusBadGateway)
 		return
 	}
 
-	filtered := make([]GeoCity, 0) // Liste filtrée | Отобранные города
+	// Filtrer les villes | Фильтровать города
+	filtered := make([]GeoCity, 0)
 
-	for _, city := range cities { // Parcourir les villes | Перебрать города
+	for _, city := range cities {
 
 		nameOK := strings.Contains(
 			strings.ToLower(city.Name),
 			strings.ToLower(search),
-		) // Nom correspondant ? | Название подходит?
+		)
 
-		populationOK := city.Population >= minPopulation // Population OK ? | Население подходит?
+		populationOK := city.Population >= minPopulation
 
-		if nameOK && populationOK { // Deux filtres OK | Оба фильтра подходят
-			filtered = append(filtered, city) // Ajouter | Добавить
+		if nameOK && populationOK {
+			filtered = append(filtered, city)
 		}
 	}
 
-	sort.Slice(filtered, func(i, j int) bool { // Trier par population | Сортировать по населению
-		return filtered[i].Population > filtered[j].Population // Décroissant | По убыванию
+	// Trier par population | Сортировать по населению
+	sort.Slice(filtered, func(i, j int) bool {
+		return filtered[i].Population > filtered[j].Population
 	})
 
-	total := len(filtered) // Total filtré | Всего после фильтров
+	// Calculer les pages | Рассчитать страницы
+	total := len(filtered)
+	totalPages := (total + perPage - 1) / perPage
 
-	totalPages := (total + perPage - 1) / perPage // Calcul des pages | Расчёт страниц
 	if totalPages == 0 {
-		totalPages = 1 // Une page vide | Одна пустая страница
+		totalPages = 1
 	}
 
-	if page > totalPages { // Limiter la page | Ограничить номер страницы
+	if page > totalPages {
 		page = totalPages
 	}
 
-	start := (page - 1) * perPage // Début | Начало списка
-	end := start + perPage        // Fin | Конец списка
+	start := (page - 1) * perPage
+	end := start + perPage
 
-	if end > total { // Ne pas dépasser | Не выходить за пределы
+	if end > total {
 		end = total
 	}
 
-	visibleCities := filtered[start:end] // Découper la liste | Взять нужную часть
+	visibleCities := filtered[start:end]
 
-	makePageURL := func(number int) string { // Créer un lien | Создать ссылку
-		params := url.Values{} // Paramètres URL | Параметры адреса
+	// Charger seulement les températures visibles
+	// Получаем температуру только видимых городов
+	temperatures, weatherErr := GetRegionTemperatures(visibleCities)
+
+	if weatherErr != nil {
+		log.Println("Erreur températures :", weatherErr)
+	}
+
+	// Images décoratives | Декоративные картинки
+	images := []string{
+		"Sun.png",
+		"cloudy.png",
+		"rain.png",
+		"snow.png",
+	}
+
+	// Vidéos décoratives | Декоративные видео
+	videos := []string{
+		"Sun.mp4",
+		"clouds.mp4",
+		"Rain.mp4",
+		"snow.mp4",
+	}
+
+	// Préparer les cartes | Подготовить карточки
+	cards := make([]CityCard, 0, len(visibleCities))
+
+	for i, city := range visibleCities {
+
+		index := (start + i) % len(videos)
+
+		// Température indisponible | Нет температуры
+		temperature := "—"
+
+		if weatherErr == nil && temperatures[i] != "" {
+			temperature = temperatures[i]
+		}
+
+		cards = append(cards, CityCard{
+			GeoCity:      city,
+			WeatherImage: "/static/images/weather/" + images[index],
+			WeatherVideo: "/static/videos/weather/" + videos[index],
+			Temperature:  temperature,
+		})
+	}
+
+	// Garder les filtres | Сохранить фильтры
+	makePageURL := func(number int) string {
+
+		params := url.Values{}
+
 		params.Set("country", country)
 		params.Set("id", strconv.Itoa(regionID))
 		params.Set("search", search)
 		params.Set("min_population", strconv.Itoa(minPopulation))
 		params.Set("per_page", strconv.Itoa(perPage))
 		params.Set("page", strconv.Itoa(number))
-		return "/region?" + params.Encode() // Lien complet | Полная ссылка
+
+		return "/region?" + params.Encode()
 	}
 
-	data := RegionPage{ // Préparer HTML | Подготовить HTML
+	// Préparer le HTML | Подготовить HTML
+	data := RegionPage{
 		Country:       country,
 		RegionID:      regionID,
-		Cities:        visibleCities,
+		Cities:        cards,
 		Total:         total,
 		Search:        search,
 		MinPopulation: minPopulation,
@@ -197,5 +376,5 @@ func regionPage(w http.ResponseWriter, r *http.Request) { // Page région | Ст
 		NextURL:       makePageURL(page + 1),
 	}
 
-	renderPage(w, "region.html", data) // Afficher HTML | Показать страницу
+	renderPage(w, "region.html", data)
 }
