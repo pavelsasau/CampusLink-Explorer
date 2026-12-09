@@ -109,6 +109,11 @@ func cityPage(w http.ResponseWriter, r *http.Request) {
 		weather.Hourly.Temperature2m[:maxHours],
 	)
 
+	humiditySVGString := GenerateHumidityChart(
+		weather.Hourly.Time[:maxHours],
+		weather.Hourly.RelativeHumidity2m[:maxHours],
+	)
+
 	// 3. Définir la structure "data" passée au template city.html
 	data := struct {
 		Name      string
@@ -117,6 +122,7 @@ func cityPage(w http.ResponseWriter, r *http.Request) {
 		Longitude float64
 		Weather   *WeatherResponse
 		ChartSVG  template.HTML // Intégration du type template.HTML
+		HumidityChartSVG template.HTML
 	}{
 		Name:      name,
 		Country:   country,
@@ -124,6 +130,7 @@ func cityPage(w http.ResponseWriter, r *http.Request) {
 		Longitude: lon,
 		Weather:   weather,
 		ChartSVG:  template.HTML(svgString),
+		HumidityChartSVG: template.HTML(humiditySVGString),
 	}
 
 	renderPage(w, "city.html", data) // Afficher la page avec toutes les données

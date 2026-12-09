@@ -17,6 +17,7 @@ type WeatherResponse struct {
 	Hourly struct {
 		Time          []string  `json:"time"`
 		Temperature2m []float64 `json:"temperature_2m"`
+		RelativeHumidity2m []int     `json:"relative_humidity_2m"`
 	} `json:"hourly"`
 }
 
@@ -33,8 +34,7 @@ func GetWeatherData(lat, lon float64) (*WeatherResponse, error) {
 	
 	// URL de l'API Forecast avec la température actuelle et horaire
 	apiURL := fmt.Sprintf(
-		"https://api.open-meteo.com/v1/forecast?latitude=%f&longitude=%f&current=temperature_2m,relative_humidity_2m,wind_speed_10m&hourly=temperature_2m",
-		lat, lon,
+		"https://api.open-meteo.com/v1/forecast?latitude=%f&longitude=%f&current=temperature_2m,relative_humidity_2m,wind_speed_10m&hourly=temperature_2m,relative_humidity_2m",		lat, lon,
 	)
 
 	resp, err := client.Get(apiURL)

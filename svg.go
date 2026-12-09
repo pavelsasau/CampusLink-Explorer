@@ -102,3 +102,71 @@ func GenerateTemperatureChart(times []string, temps []float64) string {
 	sb.WriteString(`</svg>`)
 	return sb.String()
 }
+
+// Génère un graphique SVG en barres minimaliste pour l'humidité horaire (%)
+func GenerateHumidityChart(times []string, humidities []int) string {
+	// Vérifie qu'on a bien des données à afficher
+	if len(humidities) == 0 || len(times) == 0 {
+		return "<p>Aucune donnée disponible pour l'humidité.</p>"
+	}
+
+	// Dimensions globales et marges intérieures du SVG
+	width := 650
+	height := 210
+	padX := 45
+	padTop := 35
+	padBottom := 35
+
+	plotWidth := float64(width - 2*padX)
+	plotHeight := float64(height - padTop - padBottom)
+
+	// On sélectionne 1 valeur toutes les 3 heures (8 barres sur 24h) pour que ce soit aéré
+	type barItem struct {
+		hour string
+		val  int
+	}
+	var bars []barItem
+	for i := 0; i < len(humidities) && i < 24; i += 3 {
+		hour := ""
+		if i < len(times) && len(times[i]) >= 13 {
+			hour = times[i][11:13] + "h"
+		}
+		bars = append(bars, barItem{hour: hour, val: humidities[i]})
+	}
+
+	// Largeur d'un créneau et largeur d'une barre (60 % du créneau pour garder un espace)
+	slotWidth := plotWidth / float64(len(bars))
+	barWidth := slotWidth * 0.6
+
+	var sb strings.Builder
+	sb.WriteString(fmt.Sprintf(`<svg viewBox="0 0 %d %d" width="100%%" height="auto" style="background: #f8fafc; border-radius: 10px; font-family: system-ui, sans-serif;">`, width, height))
+
+	// Titre du graphique
+	sb.WriteString(fmt.Sprintf(`<text x="%d" y="20" font-size="13" font-weight="600" fill="#1e293b" text-anchor="middle">Humidité sur 24h (%%)</text>`, width/2))
+
+	// Ligne horizontale de base (0 %)
+	baseY := float64(height - padBottom)
+	sb.WriteString(fmt.Sprintf(`<line x1="%d" y1="%.1f" x2="%d" y2="%.1f" stroke="#cbd5e1" stroke-width="1" />`, padX, baseY, width-padX, baseY))
+
+	// Dessin de chaque barre (l'humidité va toujours de 0 à 100 %)
+	for i, b := range bars {
+		// Hauteur proportionnelle au pourcentage (max 100 %)
+		barHeight := (float64(b.val) / 100.0) * plotHeight
+		// Position X centrée dans son créneau
+		x := float64(padX) + float64(i)*slotWidth + (slotWidth-barWidth)/2
+		// Position Y du haut de la barre
+		y := baseY - barHeight
+		// Centre horizontal de la barre pour aligner les textes
+		centerX := x + barWidth/2
+
+		// Rectangle de la barre avec coins légèrement arrondis
+		sb.WriteString(fmt.Sprintf(`<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" rx="4" fill="#0ea5e9" />`, x, y, barWidth, barHeight))
+		// Pourcentage affiché juste au-dessus de la barre
+		sb.WriteString(fmt.Sprintf(`<text x="%.1f" y="%.1f" font-size="10" fill="#0f172a" text-anchor="middle">%d%%</text>`, centerX, y-6, b.val))
+		// Heure affichée sous la ligne de base
+		sb.WriteString(fmt.Sprintf(`<text x="%.1f" y="%d" font-size="10" fill="#64748b" text-anchor="middle">%s</text>`, centerX, height-14, b.hour))
+	}
+
+	sb.WriteString(`</svg>`)
+	return sb.String()
+}
