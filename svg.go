@@ -5,18 +5,23 @@ import (
 	"strings"
 )
 
-// Génère un graphique SVG simple pour les températures horaires
+// Génère un graphique SVG minimaliste pour les températures horaires
 func GenerateTemperatureChart(times []string, temps []float64) string {
-	if len(temps) == 0 {
+	// Vérifie qu'on a bien des heures et des températures à afficher
+	if len(temps) == 0 || len(times) == 0 {
 		return "<p>Aucune donnée disponible pour le graphique.</p>"
 	}
 
-	// Dimensions du SVG
-	width := 600
-	height := 200
-	padding := 40
+	// Dimensions globales du SVG (le viewBox permet de redimensionner sans pixeliser)
+	width := 650
+	height := 210
 
-	// Trouver la température min et max pour adapter l'échelle
+	// Marges intérieures pour laisser de la place au titre, aux labels et à la courbe
+	padX := 45
+	padTop := 35
+	padBottom := 35
+
+	// Recherche des températures minimale et maximale pour adapter l'échelle verticale
 	minTemp := temps[0]
 	maxTemp := temps[0]
 	for _, t := range temps {
@@ -28,43 +33,72 @@ func GenerateTemperatureChart(times []string, temps []float64) string {
 		}
 	}
 
-	// Éviter une division par zéro si toutes les températures sont identiques
+	// Évite une division par zéro si toutes les valeurs sont identiques
 	if minTemp == maxTemp {
 		maxTemp += 1.0
 	}
 
-	// Dimensions utiles pour le dessin
-	plotWidth := float64(width - 2*padding)
-	plotHeight := float64(height - 2*padding)
+	// Largeur et hauteur utiles de la zone de tracé
+	plotWidth := float64(width - 2*padX)
+	plotHeight := float64(height - padTop - padBottom)
 
-	var points []string
-	stepX := plotWidth / float64(len(temps)-1)
-
-	// Construction des points (X, Y)
-	for i, t := range temps {
-		x := float64(padding) + float64(i)*stepX
-		// Inverser l'axe Y car en SVG le 0 est en haut
-		y := float64(height-padding) - ((t - minTemp) / (maxTemp - minTemp)) * plotHeight
-		points = append(points, fmt.Sprintf("%.1f,%.1f", x, y))
+	// Écart horizontal entre deux points consécutifs
+	stepX := 0.0
+	if len(temps) > 1 {
+		stepX = plotWidth / float64(len(temps)-1)
 	}
 
-	polylinePoints := strings.Join(points, " ")
+	// Structure temporaire pour garder les coordonnées et labels de chaque point
+	type pt struct {
+		x, y float64
+		temp float64
+		hour string
+	}
 
-	// Construction du code SVG final
+	var points []pt
+	var polyline []string
+
+	// Calcule la position (X, Y) de chaque température sur le graphique
+	for i, t := range temps {
+		x := float64(padX) + float64(i)*stepX
+		// En SVG, Y=0 est en haut : on soustrait donc la proportion depuis le bas
+		y := float64(height-padBottom) - ((t-minTemp)/(maxTemp-minTemp))*plotHeight
+
+		// Extrait l'heure (ex: "2026-12-09T14:00" -> "14h")
+		hour := ""
+		if i < len(times) && len(times[i]) >= 13 {
+			hour = times[i][11:13] + "h"
+		}
+
+		points = append(points, pt{x: x, y: y, temp: t, hour: hour})
+		polyline = append(polyline, fmt.Sprintf("%.1f,%.1f", x, y))
+	}
+
+	// Utilise strings.Builder pour assembler efficacement la chaîne SVG
 	var sb strings.Builder
-	sb.WriteString(fmt.Sprintf(`<svg viewBox="0 0 %d %d" width="100%%" height="100%%" style="background: #f8fafc; border-radius: 8px;">`, width, height))
-	
-	// Titre du graphique
-	sb.WriteString(fmt.Sprintf(`<text x="%d" y="25" font-size="14" font-family="sans-serif" font-weight="bold" fill="#1e293b" text-anchor="middle">Évolution des températures (prochaines heures)</text>`, width/2))
 
-	// Ligne de la courbe
-	sb.WriteString(fmt.Sprintf(`<polyline fill="none" stroke="#2563eb" stroke-width="3" points="%s" />`, polylinePoints))
+	// Balise d'ouverture du SVG avec style minimaliste
+	sb.WriteString(fmt.Sprintf(`<svg viewBox="0 0 %d %d" width="100%%" height="auto" style="background: #f8fafc; border-radius: 10px; font-family: system-ui, sans-serif;">`, width, height))
 
-	// Affichage des points et valeurs min/max sur les côtés
-	sb.WriteString(fmt.Sprintf(`<text x="%d" y="%d" font-size="10" fill="#64748b">Min: %.1f°C</text>`, padding, height-10, minTemp))
-	sb.WriteString(fmt.Sprintf(`<text x="%d" y="%d" font-size="10" fill="#64748b" text-anchor="end">Max: %.1f°C</text>`, width-padding, height-10, maxTemp))
+	// Titre centré en haut du graphique
+	sb.WriteString(fmt.Sprintf(`<text x="%d" y="20" font-size="13" font-weight="600" fill="#1e293b" text-anchor="middle">Températures sur 24h</text>`, width/2))
 
+	// Ligne horizontale de base en bas de la zone de tracé
+	sb.WriteString(fmt.Sprintf(`<line x1="%d" y1="%d" x2="%d" y2="%d" stroke="#cbd5e1" stroke-width="1" />`, padX, height-padBottom, width-padX, height-padBottom))
+
+	// Courbe reliant tous les points horaires
+	sb.WriteString(fmt.Sprintf(`<polyline fill="none" stroke="#2563eb" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" points="%s" />`, strings.Join(polyline, " ")))
+
+	// Ajoute un point, la valeur en °C et l'heure toutes les 4 heures (plus le dernier point)
+	for i, p := range points {
+		if i%4 == 0 || i == len(points)-1 {
+			sb.WriteString(fmt.Sprintf(`<circle cx="%.1f" cy="%.1f" r="3.5" fill="#2563eb" />`, p.x, p.y))
+			sb.WriteString(fmt.Sprintf(`<text x="%.1f" y="%.1f" font-size="10" fill="#0f172a" text-anchor="middle">%.0f°</text>`, p.x, p.y-8, p.temp))
+			sb.WriteString(fmt.Sprintf(`<text x="%.1f" y="%d" font-size="10" fill="#64748b" text-anchor="middle">%s</text>`, p.x, height-14, p.hour))
+		}
+	}
+
+	// Ferme la balise SVG et renvoie le code généré
 	sb.WriteString(`</svg>`)
-
 	return sb.String()
 }
