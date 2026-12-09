@@ -1,47 +1,161 @@
 
 <!DOCTYPE html>
 <html lang="fr">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Pays - Weather Explorer</title>
+
+    <title>Pays - CampusLink Explorer</title>
+
+    <!-- CSS de la page | Стили страницы -->
+    <link rel="stylesheet" href="/static/country.css">
 </head>
+
 <body>
 
-    <h1>🌍 Pays : {{.Code}}</h1>
+    <!-- En-tête | Верхняя панель -->
+    <header class="country-header">
 
-    <h2>Régions disponibles</h2>
+        <a href="/" class="country-logo">
+            🌐 CAMPUSLINK EXPLORER
+        </a>
 
-    {{if .Regions}}
+        <a href="/explore" class="back-link">
+            ← Retour à la carte
+        </a>
 
-        {{range .Regions}}
+    </header>
 
-            <section>
-                
-             <h3>
-                 <a href="/region?country={{$.Code}}&id={{.ID}}">
-                     {{.Name}}
-                 </a>
-             </h3>
+    <!-- Contenu principal | Основное содержимое -->
+    <main class="country-container">
 
-            <p>ID : {{.ID}}</p>
+        <!-- Introduction | Заголовок -->
+        <section class="country-intro">
 
+            <p class="country-label">
+                Exploration géographique
+            </p>
 
-                <p>Population : {{.Population}}</p>
-                <p>Localités : {{.Settlements}}</p>
-            </section>
+            <h1>
+                Pays <span class="country-code">{{.Code}}</span>
+            </h1>
 
-            <hr>
+            <p class="country-description">
+                Découvrez les régions et explorez leurs villes.
+            </p>
 
-        {{end}}
+        </section>
 
-    {{else}}
+        <!-- Liste des régions | Список регионов -->
+        <section>
 
-        <p>Aucune région disponible.</p>
+            <div class="regions-heading">
 
-    {{end}}
+                <h2>Régions disponibles</h2>
 
-    <a href="/">Retour à la carte</a>
+                <span>Triées par population</span>
+
+            </div>
+
+            {{if .Regions}}
+
+                <!-- Grille des régions | Сетка регионов -->
+                <div class="regions-grid">
+
+                    {{range .Regions}}
+
+                        <!-- Carte cliquable | Карточка со ссылкой -->
+                        <a
+                            class="region-card"
+                            href="/region?country={{$.Code}}&amp;id={{.ID}}"
+                        >
+
+                            <!-- Images et flèche | Картинки и стрелка -->
+                            <div class="region-card-top">
+
+                                <!-- Images décoratives | Декоративные изображения -->
+                                <div class="region-weather">
+
+                                    <img
+                                        src="/static/images/weather/Sun.png"
+                                        alt=""
+                                        class="weather-sun"
+                                        loading="lazy"
+                                    >
+
+                                    <img
+                                        src="/static/images/weather/cloudy.png"
+                                        alt=""
+                                        class="weather-cloudy"
+                                        loading="lazy"
+                                    >
+
+                                    <img
+                                        src="/static/images/weather/rain.png"
+                                        alt=""
+                                        class="weather-rain"
+                                        loading="lazy"
+                                    >
+
+                                    <img
+                                        src="/static/images/weather/snow.png"
+                                        alt=""
+                                        class="weather-snow"
+                                        loading="lazy"
+                                    >
+
+                                </div>
+
+                                <span class="region-arrow">↗</span>
+
+                            </div>
+
+                            <!-- Nom de région | Название региона -->
+                            <h3>{{.Name}}</h3>
+
+                            <!-- Statistiques | Статистика -->
+                            <div class="region-stats">
+
+                                <div>
+                                    <span class="stat-label">
+                                        Population
+                                    </span>
+
+                                    <span class="stat-value">
+                                        {{.Population}}
+                                    </span>
+                                </div>
+
+                                <div>
+                                    <span class="stat-label">
+                                        Localités
+                                    </span>
+
+                                    <span class="stat-value">
+                                        {{.Settlements}}
+                                    </span>
+                                </div>
+
+                            </div>
+
+                        </a>
+
+                    {{end}}
+
+                </div>
+
+            {{else}}
+
+                <p class="empty-message">
+                    Aucune région disponible.
+                </p>
+
+            {{end}}
+
+        </section>
+
+    </main>
 
 </body>
 </html>

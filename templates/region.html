@@ -5,152 +5,303 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Villes et localités - CampusLink Explorer</title>
+
+    <title>Région - CampusLink Explorer</title>
+
+    <!-- CSS | Подключить стили -->
+    <link rel="stylesheet" href="/static/region.css">
 </head>
 
 <body>
 
-    <header>
-        <h1>🌍 CampusLink Explorer</h1>
-        <a href="/explore">← Retour à la carte</a>
+    <!-- En-tête | Верхняя панель -->
+    <header class="region-header">
+
+        <a href="/" class="region-logo">
+            🌐 CAMPUSLINK EXPLORER
+        </a>
+
+        <a href="/country?code={{.Country}}" class="back-link">
+            ← Retour aux régions
+        </a>
+
     </header>
 
-    <main>
+    <main class="region-container">
 
-        <h2>Villes et localités</h2>
+        <!-- Introduction | Заголовок -->
+        <section class="region-intro">
 
-        <p>Pays : {{.Country}}</p>
+            <p class="region-label">
+                Exploration géographique
+            </p>
+
+            <h1>Villes et localités</h1>
+
+            <p class="region-description">
+                Pays : {{.Country}} — Découvrez les villes de cette région.
+            </p>
+
+        </section>
 
         <!-- Filtres | Фильтры -->
-        <form action="/region" method="GET">
+        <section class="filters-panel">
 
-            <!-- Garder la région | Сохранить регион -->
-            <input type="hidden" name="country" value="{{.Country}}">
-            <input type="hidden" name="id" value="{{.RegionID}}">
+            <h2>Rechercher et filtrer</h2>
 
-            <!-- Recherche par nom | Поиск по названию -->
-            <label for="search">Rechercher une ville :</label>
+            <form action="/region" method="GET">
 
-            <input
-                type="text"
-                id="search"
-                name="search"
-                value="{{.Search}}"
-                placeholder="Paris, Versailles..."
-            >
+                <!-- Garder la région | Сохранить регион -->
+                <input type="hidden" name="country" value="{{.Country}}">
+                <input type="hidden" name="id" value="{{.RegionID}}">
 
-            <!-- Population minimale | Минимальное население -->
-            <label for="min_population">Population minimale :</label>
+                <div class="filters-grid">
 
-            <select id="min_population" name="min_population">
+                    <!-- Recherche | Поиск -->
+                    <div class="filter-field">
 
-                <option value="0" {{if eq .MinPopulation 0}}selected{{end}}>
-                    Toutes
-                </option>
+                        <label for="search">Rechercher une ville</label>
 
-                <option value="10000" {{if eq .MinPopulation 10000}}selected{{end}}>
-                    10 000 habitants
-                </option>
+                        <input
+                            type="text"
+                            id="search"
+                            name="search"
+                            value="{{.Search}}"
+                            placeholder="Nom de la ville..."
+                        >
 
-                <option value="50000" {{if eq .MinPopulation 50000}}selected{{end}}>
-                    50 000 habitants
-                </option>
+                    </div>
 
-                <option value="100000" {{if eq .MinPopulation 100000}}selected{{end}}>
-                    100 000 habitants
-                </option>
+                    <!-- Population | Население -->
+                    <div class="filter-field">
 
-                <option value="500000" {{if eq .MinPopulation 500000}}selected{{end}}>
-                    500 000 habitants
-                </option>
+                        <label for="min_population">
+                            Population minimale
+                        </label>
 
-            </select>
+                        <select id="min_population" name="min_population">
 
-            <!-- Nombre par page | Количество на странице -->
-            <label for="per_page">Villes par page :</label>
+                            <option value="0" {{if eq .MinPopulation 0}}selected{{end}}>
+                                Toutes
+                            </option>
 
-            <select id="per_page" name="per_page">
+                            <option value="10000" {{if eq .MinPopulation 10000}}selected{{end}}>
+                                10 000 habitants
+                            </option>
 
-                <option value="10" {{if eq .PerPage 10}}selected{{end}}>
-                    10
-                </option>
+                            <option value="50000" {{if eq .MinPopulation 50000}}selected{{end}}>
+                                50 000 habitants
+                            </option>
 
-                <option value="20" {{if eq .PerPage 20}}selected{{end}}>
-                    20
-                </option>
+                            <option value="100000" {{if eq .MinPopulation 100000}}selected{{end}}>
+                                100 000 habitants
+                            </option>
 
-                <option value="30" {{if eq .PerPage 30}}selected{{end}}>
-                    30
-                </option>
+                            <option value="500000" {{if eq .MinPopulation 500000}}selected{{end}}>
+                                500 000 habitants
+                            </option>
 
-            </select>
+                        </select>
 
-            <!-- Appliquer | Применить -->
-            <button type="submit">Filtrer</button>
+                    </div>
 
-            <!-- Réinitialiser | Сбросить -->
-            <a href="/region?country={{.Country}}&amp;id={{.RegionID}}">
-                Réinitialiser
-            </a>
+                    <!-- Pagination | Количество на странице -->
+                    <div class="filter-field">
 
-        </form>
+                        <label for="per_page">Villes par page</label>
 
-        <hr>
+                        <select id="per_page" name="per_page">
 
-        <!-- Nombre de résultats | Количество результатов -->
-        <p>Résultats trouvés : {{.Total}}</p>
+                            <option value="10" {{if eq .PerPage 10}}selected{{end}}>
+                                10
+                            </option>
 
-        {{if .Cities}}
+                            <option value="20" {{if eq .PerPage 20}}selected{{end}}>
+                                20
+                            </option>
 
-            <!-- Liste des villes | Список городов -->
-            {{range .Cities}}
+                            <option value="30" {{if eq .PerPage 30}}selected{{end}}>
+                                30
+                            </option>
 
-                <section>
+                        </select>
 
-                    <h3>{{.Name}}</h3>
+                    </div>
 
-                    <p>Population : {{.Population}} habitants</p>
-                    <p>Latitude : {{.Latitude}}</p>
-                    <p>Longitude : {{.Longitude}}</p>
+                </div>
 
-                    <!-- Ouvrir la météo | Открыть погоду -->
-                    <form action="/city" method="GET">
+                <!-- Actions | Кнопки фильтров -->
+                <div class="filter-actions">
 
-                        <input type="hidden" name="name" value="{{.Name}}">
-                        <input type="hidden" name="country" value="{{$.Country}}">
-                        <input type="hidden" name="lat" value="{{.Latitude}}">
-                        <input type="hidden" name="lon" value="{{.Longitude}}">
+                    <button class="filter-button" type="submit">
+                        Appliquer les filtres
+                    </button>
 
-                        <button type="submit">Choisir</button>
+                    <a
+                        class="reset-link"
+                        href="/region?country={{.Country}}&amp;id={{.RegionID}}"
+                    >
+                        Réinitialiser
+                    </a>
 
-                    </form>
+                </div>
 
-                </section>
+            </form>
 
-                <hr>
+        </section>
+
+        <!-- Liste | Список городов -->
+        <section>
+
+            <div class="cities-heading">
+
+                <h2>Villes disponibles</h2>
+
+                <span class="results-count">
+                    {{.Total}} résultats
+                </span>
+
+            </div>
+
+            {{if .Cities}}
+
+                <div class="cities-grid">
+
+                    {{range .Cities}}
+
+                        <!-- Carte de ville | Карточка города -->
+                        <article class="city-card">
+
+                            <!-- Images météo | Погодные картинки -->
+                            <div class="city-card-top">
+
+                                <div class="city-weather">
+
+                                    <img
+                                        src="/static/images/weather/Sun.png"
+                                        class="weather-sun"
+                                        alt=""
+                                        loading="lazy"
+                                    >
+
+                                    <img
+                                        src="/static/images/weather/cloudy.png"
+                                        class="weather-cloudy"
+                                        alt=""
+                                        loading="lazy"
+                                    >
+
+                                    <img
+                                        src="/static/images/weather/rain.png"
+                                        class="weather-rain"
+                                        alt=""
+                                        loading="lazy"
+                                    >
+
+                                    <img
+                                        src="/static/images/weather/snow.png"
+                                        class="weather-snow"
+                                        alt=""
+                                        loading="lazy"
+                                    >
+
+                                </div>
+
+                            </div>
+
+                            <!-- Nom | Название -->
+                            <h3>{{.Name}}</h3>
+
+                            <!-- Données | Данные города -->
+                            <div class="city-stats">
+
+                                <div>
+                                    <span class="stat-label">
+                                        Population
+                                    </span>
+
+                                    <span class="stat-value">
+                                        {{.Population}}
+                                    </span>
+                                </div>
+
+                                <div>
+                                    <span class="stat-label">
+                                        Latitude
+                                    </span>
+
+                                    <span class="stat-value">
+                                        {{.Latitude}}
+                                    </span>
+                                </div>
+
+                                <div>
+                                    <span class="stat-label">
+                                        Longitude
+                                    </span>
+
+                                    <span class="stat-value">
+                                        {{.Longitude}}
+                                    </span>
+                                </div>
+
+                            </div>
+
+                            <!-- Ouvrir la ville | Открыть город -->
+                            <form
+                                class="city-form"
+                                action="/city"
+                                method="GET"
+                            >
+
+                                <input type="hidden" name="name" value="{{.Name}}">
+                                <input type="hidden" name="country" value="{{$.Country}}">
+                                <input type="hidden" name="lat" value="{{.Latitude}}">
+                                <input type="hidden" name="lon" value="{{.Longitude}}">
+
+                                <button class="city-button" type="submit">
+                                    Découvrir la ville ↗
+                                </button>
+
+                            </form>
+
+                        </article>
+
+                    {{end}}
+
+                </div>
+
+            {{else}}
+
+                <p class="empty-message">
+                    Aucune ville ne correspond aux filtres.
+                </p>
 
             {{end}}
 
-        {{else}}
-
-            <p>Aucune ville ne correspond aux filtres.</p>
-
-        {{end}}
+        </section>
 
         <!-- Pagination | Переключение страниц -->
-        <nav aria-label="Pagination">
+        <nav class="pagination" aria-label="Pagination">
 
-            <!-- Page précédente | Предыдущая страница -->
             {{if .HasPrevious}}
-                <a href="{{.PreviousURL}}">← Précédent</a>
+
+                <a class="page-link" href="{{.PreviousURL}}">
+                    ← Précédent
+                </a>
+
             {{end}}
 
-            <!-- Page actuelle | Текущая страница -->
-            <strong>Page {{.Page}} / {{.TotalPages}}</strong>
+            <span class="page-number">
+                Page {{.Page}} / {{.TotalPages}}
+            </span>
 
-            <!-- Page suivante | Следующая страница -->
             {{if .HasNext}}
-                <a href="{{.NextURL}}">Suivant →</a>
+
+                <a class="page-link" href="{{.NextURL}}">
+                    Suivant →
+                </a>
+
             {{end}}
 
         </nav>
