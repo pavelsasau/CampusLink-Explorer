@@ -50,29 +50,94 @@ func homePage(w http.ResponseWriter, r *http.Request) {
 }
 
 func searchPage(w http.ResponseWriter, r *http.Request) {
-	cityName := strings.TrimSpace(r.URL.Query().Get("city")) // Get city | Получить город
 
-	if len([]rune(cityName)) < 2 {
+	cityName := strings.TrimSpace(r.URL.Query().Get("city")) // Recherche | Поисковый запрос
+
+	if len([]rune(cityName)) < 2 { // Validation | Проверка названия
 		http.Error(w, "Nom de ville invalide", http.StatusBadRequest)
 		return
 	}
 
-	cities, err := SearchCity(cityName) // Search API | Поиск через API
-	if err != nil {
+	cities, err := SearchCity(cityName) // Chercher les villes | Найти города
+
+	if err != nil { // Erreur API | Ошибка API
 		log.Println(err)
 		http.Error(w, "Erreur du service de recherche", http.StatusBadGateway)
 		return
 	}
 
-	data := struct {
-		Query  string
-		Cities []City
-	}{
-		Query:  cityName,
-		Cities: cities,
+	// Préparer les coordonnées météo | Подготовить координаты для погоды
+	geoCities := make([]GeoCity, 0, len(cities))
+
+	for _, city := range cities {
+		geoCities = append(geoCities, GeoCity{
+			Name:      city.Name,
+			Latitude:  city.Latitude,
+			Longitude: city.Longitude,
+		})
 	}
 
-	renderPage(w, "search.html", data) // Show results | Показать результаты
+	// Températures réelles | Настоящие температуры
+	temperatures, weatherErr := GetRegionTemperatures(geoCities)
+
+	if weatherErr != nil {
+		log.Println("Erreur températures recherche :", weatherErr)
+	}
+
+	// Images météo | Погодные картинки
+	images := []string{
+		"Sun.png",
+		"cloudy.png",
+		"rain.png",
+		"snow.png",
+	}
+
+	// Vidéos météo | Погодные видео
+	videos := []string{
+		"Sun.mp4",
+		"clouds.mp4",
+		"Rain.mp4",
+		"snow.mp4",
+	}
+
+	// Structure locale des cartes | Структура карточек поиска
+	type SearchCard struct {
+		City
+		WeatherImage string // Image | Картинка
+		WeatherVideo string // Vidéo | Видео
+		Temperature  string // Température | Температура
+	}
+
+	cards := make([]SearchCard, 0, len(cities)) // Résultats | Карточки результатов
+
+	for i, city := range cities {
+
+		index := i % len(videos) // Alterner les fonds | Чередовать фоны
+
+		temperature := "—" // Valeur par défaut | Если погода недоступна
+
+		if weatherErr == nil && i < len(temperatures) && temperatures[i] != "" {
+			temperature = temperatures[i]
+		}
+
+		cards = append(cards, SearchCard{
+			City:         city,
+			WeatherImage: "/static/images/weather/" + images[index],
+			WeatherVideo: "/static/videos/weather/" + videos[index],
+			Temperature:  temperature,
+		})
+	}
+
+	// Données HTML | Данные страницы
+	data := struct {
+		Query  string
+		Cities []SearchCard
+	}{
+		Query:  cityName,
+		Cities: cards,
+	}
+
+	renderPage(w, "search.html", data) // Afficher les résultats | Показать результаты
 }
 
 func cityPage(w http.ResponseWriter, r *http.Request) {
@@ -116,20 +181,20 @@ func cityPage(w http.ResponseWriter, r *http.Request) {
 
 	// 3. Définir la structure "data" passée au template city.html
 	data := struct {
-		Name      string
-		Country   string
-		Latitude  float64
-		Longitude float64
-		Weather   *WeatherResponse
-		ChartSVG  template.HTML // Intégration du type template.HTML
+		Name             string
+		Country          string
+		Latitude         float64
+		Longitude        float64
+		Weather          *WeatherResponse
+		ChartSVG         template.HTML // Intégration du type template.HTML
 		HumidityChartSVG template.HTML
 	}{
-		Name:      name,
-		Country:   country,
-		Latitude:  lat,
-		Longitude: lon,
-		Weather:   weather,
-		ChartSVG:  template.HTML(svgString),
+		Name:             name,
+		Country:          country,
+		Latitude:         lat,
+		Longitude:        lon,
+		Weather:          weather,
+		ChartSVG:         template.HTML(svgString),
 		HumidityChartSVG: template.HTML(humiditySVGString),
 	}
 
